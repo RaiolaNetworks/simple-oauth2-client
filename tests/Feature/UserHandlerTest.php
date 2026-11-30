@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Hash;
 use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 use League\OAuth2\Client\Token\AccessToken;
 use Raiolanetworks\OAuth\Handlers\BaseOAuthUserHandler;
@@ -121,4 +122,28 @@ it('accepts a verified email when verified emails are required', function () {
     config()->set('oauth.require_verified_email', true);
 
     expect(resolveUser(['sub' => 'sub-1', 'email' => 'a@example.com', 'email_verified' => true])->exists)->toBeTrue();
+});
+
+it('gives a new account a password nobody knows', function () {
+    $user = resolveUser(['sub' => 'sub-1', 'email' => 'a@example.com']);
+
+    expect($user->getAttribute('password'))->toBeString()->not->toBeEmpty()
+        ->and(Hash::isHashed($user->getAttribute('password')))->toBeTrue();
+});
+
+it('never rewrites the password of an existing account', function () {
+    $user = TestUser::factory()->create(['email' => 'a@example.com', 'password' => Hash::make('secret')]);
+    linkAccount($user, 'sub-1');
+    $before = $user->getAttribute('password');
+
+    resolveUser(['sub' => 'sub-1', 'email' => 'a@example.com']);
+
+    expect($user->refresh()->getAttribute('password'))->toBe($before);
+});
+
+it('gives every new account a different password', function () {
+    $first  = resolveUser(['sub' => 'sub-1', 'email' => 'a@example.com']);
+    $second = resolveUser(['sub' => 'sub-2', 'email' => 'b@example.com']);
+
+    expect($first->getAttribute('password'))->not->toBe($second->getAttribute('password'));
 });

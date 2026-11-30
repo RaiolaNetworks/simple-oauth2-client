@@ -6,6 +6,9 @@ namespace Raiolanetworks\OAuth\Handlers;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 use League\OAuth2\Client\Token\AccessTokenInterface;
 use Raiolanetworks\OAuth\Contracts\OAuthUserHandlerInterface;
@@ -54,6 +57,7 @@ class BaseOAuthUserHandler implements OAuthUserHandlerInterface
         if ($user === null) {
             $user = $this->newModel();
             $user->setAttribute('email', $email);
+            $this->setUnusablePassword($user);
         } elseif ($verified && $user->getAttribute('email') !== $email && ! $this->emailTaken($email, $user)) {
             // A verified email follows the person. An unverified one never replaces it.
             $user->setAttribute('email', $email);
@@ -137,6 +141,24 @@ class BaseOAuthUserHandler implements OAuthUserHandlerInterface
         }
 
         return $email;
+    }
+
+    /**
+     * Give a new account a random password nobody knows.
+     *
+     * The person logs in through the provider, but Laravel's default users
+     * table declares password NOT NULL, so leaving it unset breaks the first
+     * login. Only called on creation: writing it on every login would be
+     * pointless, and any fixed value would be shared by every account.
+     * Tables without a password column are left alone.
+     */
+    protected function setUnusablePassword(Model $user): void
+    {
+        if (! Schema::connection($user->getConnectionName())->hasColumn($user->getTable(), 'password')) {
+            return;
+        }
+
+        $user->setAttribute('password', Hash::make(Str::random(64)));
     }
 
     /**
