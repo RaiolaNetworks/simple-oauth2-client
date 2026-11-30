@@ -115,6 +115,8 @@ A verified email change in the provider is copied to the account, unless another
 
 **Accounts pre-created with someone else's email.** By default, someone logging in for the first time with an unverified email that no account uses yet gets a new account with that email. If your application also lets people recover an account by email (password reset in `BOTH` or `PASSWORD` mode), the real owner of that address could later take over that account while its creator keeps logging in to it through the provider. In that case set `require_verified_email` to `true`, so logins without a verified email are rejected, and make the provider send `email_verified: true` for verified emails.
 
+**Passwords.** A new account gets a random password nobody knows, so it works with Laravel's default `users` table, where `password` is `NOT NULL`. It is set on creation only and never rewritten, and tables without a `password` column are left alone. In `BOTH` mode, that person can still set a password of their own through your password reset, which is exactly the pre-hijacking case above: if you offer password reset, enable `require_verified_email`. To store something else, such as `null` in a nullable column, extend the handler and override `setUnusablePassword()`.
+
 If you write your own user handler, keep the same rule: never resolve an account by email alone.
 
 **IMPORTANT**

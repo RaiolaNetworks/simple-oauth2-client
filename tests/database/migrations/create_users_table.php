@@ -16,9 +16,13 @@ return new class extends Migration
         Schema::create('test_users', function (Blueprint $table) {
             $table->id();
 
+            // Same shape as Laravel's own users table, which the default user
+            // handler has to work with.
             $table->string('name');
-            $table->string('email');
-            $table->string('password')->nullable();
+            $table->string('email')->unique();
+            $table->timestamp('email_verified_at')->nullable();
+            $table->string('password');
+            $table->rememberToken();
 
             $table->timestamps();
         });
